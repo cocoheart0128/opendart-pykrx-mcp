@@ -1,0 +1,11 @@
+streamlit>=1.32.0
+pykrx
+google-genai
+mcp
+pandas
+numpy
+requests
+python-dotenv
+pyarrow
+scikit-learn
+xmltodict
