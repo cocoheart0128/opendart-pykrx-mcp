@@ -79,7 +79,6 @@ def get_company_list_cached():
         st.error(f"❌ 기업 정보 조회 실패: {str(e)}")
         return []
 
-@st.cache_data(ttl=3600)
 def search_companies_by_name(corp_name: str, k: int = 10):
     """캐시된 기업 데이터에서 기업명으로 검색"""
     companies = get_company_list_cached()
@@ -149,44 +148,52 @@ with st.sidebar:
     
     # 회사명으로 검색
     st.subheader("1️⃣ 기업 검색")
-    company_name = st.text_input("기업명 검색", "삼성전자")
+    company_name = st.text_input("기업명 검색", "삼성전자", key="company_search_input")
     
     search_col1, search_col2 = st.columns([3, 1])
     with search_col1:
-        search_button = st.button("🔍 기업 검색")
+        search_button = st.button("🔍 기업 검색", key="company_search_button")
     
     selected_corp_code = None
     selected_stock_code = None
     
+    # 검색 결과 세션 상태 초기화
+    if "search_results" not in st.session_state:
+        st.session_state.search_results = []
+    
     if search_button and company_name:
         try:
-            # 캐시된 데이터에서 검색
+            # 캐시된 데이터에서 검색 (캐시 제거됨)
             results = search_companies_by_name(company_name, k=10)
+            st.session_state.search_results = results
             
             if results:
                 st.success(f"✅ {len(results)}개의 기업을 찾았습니다.")
-                corp_options = {
-                    f"{r.get('corp_name', '')} ({r.get('stock_code', 'N/A')})": {
-                        'corp_code': r.get('corp_code', ''),
-                        'stock_code': r.get('stock_code', '')
-                    }
-                    for r in results
-                }
-                selected_name = st.selectbox("기업 선택", list(corp_options.keys()))
-                selected_info = corp_options[selected_name]
-                selected_corp_code = selected_info['corp_code']
-                selected_stock_code = selected_info['stock_code']
-                
-                st.session_state.selected_corp_code = selected_corp_code
-                st.session_state.selected_corp_name = selected_name.split(" (")[0]
-                st.session_state.selected_stock_code = selected_stock_code
-                
-                # KRX 매칭 정보 표시
-                st.info(f"📌 기업: {st.session_state.selected_corp_name}\n🔗 DART코드: {selected_corp_code}\n📈 KRX종목: {selected_stock_code}")
             else:
                 st.warning(f"⚠️ '{company_name}'에 해당하는 기업을 찾을 수 없습니다.")
         except Exception as e:
             st.error(f"❌ 기업 검색 실패: {str(e)}")
+    
+    # 검색 결과가 있으면 선택 박스 표시
+    if st.session_state.search_results:
+        corp_options = {
+            f"{r.get('corp_name', '')} ({r.get('stock_code', 'N/A')})": {
+                'corp_code': r.get('corp_code', ''),
+                'stock_code': r.get('stock_code', '')
+            }
+            for r in st.session_state.search_results
+        }
+        selected_name = st.selectbox("기업 선택", list(corp_options.keys()), key="company_select_box")
+        selected_info = corp_options[selected_name]
+        selected_corp_code = selected_info['corp_code']
+        selected_stock_code = selected_info['stock_code']
+        
+        st.session_state.selected_corp_code = selected_corp_code
+        st.session_state.selected_corp_name = selected_name.split(" (")[0]
+        st.session_state.selected_stock_code = selected_stock_code
+        
+        # KRX 매칭 정보 표시
+        st.info(f"📌 기업: {st.session_state.selected_corp_name}\n🔗 DART코드: {selected_corp_code}\n📈 KRX종목: {selected_stock_code}")
     
     # 기존 선택 유지 및 수동 입력
     if "selected_corp_code" in st.session_state and st.session_state.selected_corp_code:
